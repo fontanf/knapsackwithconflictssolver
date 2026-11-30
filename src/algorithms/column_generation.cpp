@@ -96,11 +96,15 @@ public:
         }
     }
 
-    virtual std::vector<std::shared_ptr<const Column>> initialize_pricing(
-            const std::vector<std::pair<std::shared_ptr<const Column>, Value>>& fixed_columns);
-
     virtual columngenerationsolver::PricingSolver::PricingOutput solve_pricing(
-            const std::vector<Value>& duals);
+            bool solve_feasibility,
+            const std::vector<std::pair<std::shared_ptr<const Column>, Value>>& fixed_columns,
+            const std::vector<std::shared_ptr<const columngenerationsolver::BranchingDecision>>& branching_decisions,
+            const std::unordered_set<std::shared_ptr<const Column>>& tabu,
+            const std::vector<Value>& duals,
+            const std::vector<std::pair<std::shared_ptr<const columngenerationsolver::Cut>, Value>>& cut_duals,
+            PricingType pricing_type,
+            Value overcost_goal) override;
 
     Column solution_to_column(
             const std::vector<std::pair<ItemId, double>>& solution) const;
@@ -149,12 +153,6 @@ columngenerationsolver::Model get_model(
     return model;
 }
 
-std::vector<std::shared_ptr<const Column>> PricingSolver::initialize_pricing(
-            const std::vector<std::pair<std::shared_ptr<const Column>, Value>>& fixed_columns)
-{
-    return {};
-}
-
 struct ColumnExtra
 {
     std::vector<std::pair<ItemId, double>> items;
@@ -199,7 +197,14 @@ Column PricingSolver::solution_to_column(
 }
 
 columngenerationsolver::PricingSolver::PricingOutput PricingSolver::solve_pricing(
-            const std::vector<Value>& duals)
+            bool solve_feasibility,
+            const std::vector<std::pair<std::shared_ptr<const Column>, Value>>&,
+            const std::vector<std::shared_ptr<const columngenerationsolver::BranchingDecision>>&,
+            const std::unordered_set<std::shared_ptr<const Column>>&,
+            const std::vector<Value>& duals,
+            const std::vector<std::pair<std::shared_ptr<const columngenerationsolver::Cut>, Value>>& cut_duals,
+            PricingType,
+            Value)
 {
     PricingOutput output;
     Value reduced_cost_bound = 0.0;
@@ -210,7 +215,9 @@ columngenerationsolver::PricingSolver::PricingOutput PricingSolver::solve_pricin
             item_id < instance_.number_of_items();
             ++item_id) {
         const Item& item = instance_.item(item_id);
-        double profit = item.profit;
+        // In the feasibility phase, the objective coefficients of the
+        // columns are treated as 0.
+        double profit = (solve_feasibility)? 0: item.profit;
         for (ConflictId conflict_id: items_conflicts_[item_id])
             profit -= duals[1 + conflict_id];
         items_profits[item_id] = profit;
@@ -245,7 +252,11 @@ columngenerationsolver::PricingSolver::PricingOutput PricingSolver::solve_pricin
 
     // Retrieve column.
     output.columns.push_back(std::shared_ptr<const columngenerationsolver::Column>(new columngenerationsolver::Column(this->solution_to_column(selected_items))));
-    output.overcost = std::max(0.0, columngenerationsolver::compute_reduced_cost(*output.columns.front(), duals));
+    output.overcost = std::max(0.0, compute_reduced_cost(
+                solve_feasibility,
+                *output.columns.front(),
+                duals,
+                cut_duals));
     return output;
 }
 
@@ -355,7 +366,15 @@ ColumnGenerationOutput knapsackwithconflictssolver::column_generation(
             // Compute initial x.
             if (iteration == 0) {
                 columngenerationsolver::Model model = get_model(instance, output.cliques);
-                auto pricing_output = model.pricing_solver->solve_pricing({0});
+                auto pricing_output = model.pricing_solver->solve_pricing(
+                        false,
+                        {},
+                        {},
+                        {},
+                        {0},
+                        {},
+                        columngenerationsolver::PricingSolver::PricingType::Primal,
+                        -std::numeric_limits<Value>::infinity());
                 std::shared_ptr<ColumnExtra> extra
                     = std::static_pointer_cast<ColumnExtra>(pricing_output.columns[0]->extra);
                 for (const auto& p: extra->items)

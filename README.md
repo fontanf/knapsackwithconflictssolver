@@ -42,7 +42,8 @@ Research code for the knapsack problem with conflicts / disjunctively constraine
 
 - Lagrangian relaxation `--algorithm lagrangian-relaxation --solver dlib`
 
-- Column generation `--algorithm column-generation`
+- Column generation `--algorithm column-generation --linear-programming-solver highs`
+  - The linear programming solver can be `highs`, `clp`, `xpress` or `knitro`, depending on the solvers enabled at compile time (e.g. `-DKNAPSACKWITHCONFLICTSSOLVER_USE_KNITRO=ON` for Knitro)
 
 ## Usage (command line)
 

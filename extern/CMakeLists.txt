@@ -111,10 +111,13 @@ endif()
 if(KNAPSACKWITHCONFLICTSSOLVER_USE_HIGHS)
     set(COLUMNGENERATIONSOLVER_USE_HIGHS ON)
 endif()
+if(KNAPSACKWITHCONFLICTSSOLVER_USE_KNITRO)
+    set(COLUMNGENERATIONSOLVER_USE_KNITRO ON)
+endif()
 FetchContent_Declare(
     columngenerationsolver
     GIT_REPOSITORY https://github.com/fontanf/columngenerationsolver.git
-    GIT_TAG 73b9332651f59a177cf633ad46528a630aa982c2)
+    GIT_TAG f24f2556e6d757e472303675bb1c70ccf0991afc)
     #SOURCE_DIR "${PROJECT_SOURCE_DIR}/../columngenerationsolver/")
 FetchContent_MakeAvailable(columngenerationsolver)
 
