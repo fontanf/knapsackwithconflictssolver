@@ -214,9 +214,22 @@ Output run(
     } else if (algorithm == "column-generation") {
         ColumnGenerationParameters parameters;
         read_args(parameters, vm);
+        if (vm.count("linear-programming-solver")) {
+            parameters.linear_programming_solver
+                = vm["linear-programming-solver"].as<columngenerationsolver::SolverName>();
+        }
         if (vm.count("conflicts-strategy"))
             parameters.conflicts_strategy = vm["conflicts-strategy"].as<int>();
-        return column_generation(instance, parameters);
+#ifdef XPRESS_FOUND
+        if (parameters.linear_programming_solver == columngenerationsolver::SolverName::Xpress)
+            XPRSinit(NULL);
+#endif
+        auto column_generation_output = column_generation(instance, parameters);
+#ifdef XPRESS_FOUND
+        if (parameters.linear_programming_solver == columngenerationsolver::SolverName::Xpress)
+            XPRSfree();
+#endif
+        return column_generation_output;
 
     } else {
         throw std::invalid_argument(
@@ -248,6 +261,7 @@ int main(int argc, char *argv[])
 
         ("stable-weight-strategy,", po::value<int>(), "set stable weight strategy (sequential-decomposition)")
         ("solver,", po::value<mathoptsolverscmake::SolverName>(), "set solver (milp, lagrangian-relaxation)")
+        ("linear-programming-solver,", po::value<columngenerationsolver::SolverName>(), "set linear programming solver: clp, highs, xpress, cplex, knitro (column-generation)")
         ("conflicts-strategy,", po::value<int>(), "set conflicts strategy (column-generation, lagrangian-relaxation)")
         ;
     po::variables_map vm;
